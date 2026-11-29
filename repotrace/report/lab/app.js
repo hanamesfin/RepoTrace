@@ -7,7 +7,15 @@ window.RTLab = (D) => {
   const h=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
   if(!D||!M){$('content').innerHTML='<h1>The project data could not load.</h1><p>Reload the page. If it keeps failing, keep index.html and the .js and .css files together.</p>';return;}
   if(window.RTLab.current)window.RTLab.current.dispose();            // a second run (a reversed comparison) replaces the first: no listeners or frames are left behind
-  const ac=new AbortController();window.RTLab.current={dispose(){ac.abort();}};
+  const ac=new AbortController();
+  window.RTLab.current={
+    dispose(){ac.abort();},
+    back(){back();},
+    go(next){go(next);},
+    state(){return state();}
+  };
+  window.RTLab.back=()=>back();
+  window.RTLab.go=(next)=>go(next);
   document.querySelectorAll('#xp-holder').forEach(el=>el.remove());
   const ico=name=>`<svg class="ico" aria-hidden="true" focusable="false"><use href="#i-${name}"/></svg>`;
   const busy=()=>!!document.querySelector('.shell').dataset.busy;      // an analysis is running: the page is not navigable until it ends or is cancelled
@@ -52,7 +60,15 @@ window.RTLab = (D) => {
   }
   function doSearch(query){openMap(null,{query:query.trim()});}
   function openPalette(){const f=$('xp');if(state().page==='explore'&&f&&f.contentWindow){f.focus();f.contentWindow.postMessage({rt:'palette'},TARGET_ORIGIN);}else openMap(null,{palette:true});}
-  function back(){nav.back();render();}
+  function back(){
+    if(state().page==='settings'){
+      if(nav.past.length){nav.back();render();}
+      else{start();}
+      return;
+    }
+    nav.back();
+    render();
+  }
   function crumbs(n){return `<div class="breadcrumbs"><button data-action="files">Files</button>${M.parents(graph(),n.i).map((p,i,a)=>`<span aria-hidden="true">/</span>${i===a.length-1?`<span>${h(p.n)}</span>`:`<button data-action="node" data-id="${p.i}">${h(p.n)}</button>`}`).join('')}</div>`;}
   function row(n,why=''){if(!n)return '';return `<button class="result" data-action="node" data-id="${n.i}"><span class="result-top">${kindIcon(n)}<strong>${h(n.q||n.n)}</strong><span class="arrow" aria-hidden="true">↗</span></span><small>${filename(n)}${n.gone?' · removed in this comparison':''}</small>${why?`<span class="why">${h(why)}</span>`:''}</button>`;}
   function source(n,highlight=0,snippet=null){
@@ -1108,7 +1124,7 @@ window.RTLab = (D) => {
   function render(){
     const s=state();
     $('navigation').innerHTML=[['start','home','Start','home'],['map-home','map','Explore the project','explore'],['reviews','review','Check a change','reviews'],['files','folder','File list','browse']].map(([action,icon,text,page])=>`<button class="nav-item ${s.page===page||action==='reviews'&&s.page==='review'?'active':''}" data-action="${action}" title="${text}" ${s.page===page?'aria-current="page"':''}><span class="nav-icon" aria-hidden="true">${ico(icon)}</span><span class="nav-text">${text}</span>${action==='reviews'&&D.reviews.length?`<span class="nav-count">${D.reviews.length}</span>`:''}</button>`).join('');
-    $('back').disabled=!nav.past.length;
+    $('back').disabled = (s.page === 'settings') ? false : !nav.past.length;
     $('location').textContent=({home:'Start',search:'Find code',explore:'Explore the project',browse:'Browse files',function:'Read the code',reviews:'Check a change',review:'Check a change',settings:'Settings'})[s.page];
     $('snapshot').textContent=s.review===null?VERSION:review().base+' → '+review().head;
     $('status-context').textContent=s.review===null?(LIVE?'Working folder, as analysed':'Saved working snapshot'):review().head+' comparison';
@@ -1161,6 +1177,10 @@ window.RTLab = (D) => {
     }
     const button=event.target.closest('[data-action]');if(!button||button.disabled||busy())return;
     const action=button.dataset.action;
+    if(action==='toggle-sidebar'){
+      if(window.RTSettings) window.RTSettings.toggleRailMinimized();
+      return;
+    }
     if(action==='start')start();
     else if(action==='open-project'||action==='open-file'){if(window.RTPicker)window.RTPicker.start(window.RTLab);}
     else if(action==='back')back();

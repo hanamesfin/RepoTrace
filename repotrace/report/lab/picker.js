@@ -1079,6 +1079,27 @@
     })();
   }
   document.addEventListener('click', ev => {
+    const toggleSidebar = ev.target.closest('[data-action="toggle-sidebar"]');
+    if (toggleSidebar) {
+      ev.preventDefault();
+      if (root.RTSettings) root.RTSettings.toggleRailMinimized();
+      return;
+    }
+    const backBtn = ev.target.closest('#back');
+    if (backBtn && (!root.RTLab || !root.RTLab.current)) {
+      const content = $('content');
+      if (content && content.querySelector('.settings-shell')) {
+        ev.preventDefault();
+        if (root.RTSettings) root.RTSettings.close();
+        return;
+      }
+      const menuBack = $('menu-back') || $('ws-back') || $('back-to-open');
+      if (menuBack) {
+        ev.preventDefault();
+        menuBack.click();
+        return;
+      }
+    }
     const brand = ev.target.closest('.brand');
     if (brand && (!root.RTLab || !root.RTLab.current || document.querySelector('.compact.picker'))) {
       ev.preventDefault();

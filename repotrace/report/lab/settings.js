@@ -127,13 +127,13 @@
     var isMin = !!settings.railMinimized;
     var railMinBtn = document.getElementById('rail-minimizer');
     if (railMinBtn) {
-      railMinBtn.innerHTML = '<svg><use href="#i-sidebar-' + (isMin ? 'expand' : 'collapse') + '"/></svg>';
+      railMinBtn.innerHTML = '<svg class="ico" aria-hidden="true" focusable="false"><use href="#i-sidebar-' + (isMin ? 'expand' : 'collapse') + '"/></svg>';
       railMinBtn.title = (isMin ? 'Expand' : 'Collapse') + ' sidebar (⌘B)';
       railMinBtn.setAttribute('aria-label', (isMin ? 'Expand' : 'Collapse') + ' sidebar');
     }
     var topToggleBtn = document.getElementById('sidebar-toggle');
     if (topToggleBtn) {
-      topToggleBtn.innerHTML = '<svg><use href="#i-sidebar-' + (isMin ? 'expand' : 'collapse') + '"/></svg>';
+      topToggleBtn.innerHTML = '<svg class="ico" aria-hidden="true" focusable="false"><use href="#i-sidebar-' + (isMin ? 'expand' : 'collapse') + '"/></svg>';
       topToggleBtn.title = (isMin ? 'Expand' : 'Collapse') + ' sidebar (⌘B)';
       topToggleBtn.setAttribute('aria-label', (isMin ? 'Expand' : 'Collapse') + ' sidebar');
     }
@@ -421,7 +421,7 @@
       return '<button type="button" class="mode-choice' + (on ? ' is-on' : '') + '" data-mode="' + item[0] + '" aria-pressed="' + (on ? 'true' : 'false') + '">' + escape(item[1]) + '</button>';
     }).join('');
     var shown = function (id) { return id === current ? '' : ' hidden'; };
-    return '<div class="settings-shell"><nav class="settings-nav" aria-label="Settings sections"><input id="settings-q" type="search" placeholder="Search settings" aria-label="Search settings">' + links + '</nav><div class="settings-main"><header class="settings-head"><div class="settings-title-row"><div><span class="eyebrow">SETTINGS</span><h1 style="margin:4px 0 2px;font-size:24px">Preferences & Configuration</h1><p id="settings-status">Saved on this computer. Nothing is uploaded.</p></div><button type="button" class="settings-close-btn" id="settings-close-btn" aria-label="Close Settings">← Back</button></div></header>'
+    return '<div class="settings-shell"><nav class="settings-nav" aria-label="Settings sections"><input id="settings-q" type="search" placeholder="Search settings" aria-label="Search settings">' + links + '</nav><div class="settings-main"><header class="settings-head"><div class="settings-title-row"><div><span class="eyebrow">SETTINGS</span><h1 style="margin:4px 0 2px;font-size:24px">Preferences & Configuration</h1><p id="settings-status">Saved on this computer. Nothing is uploaded.</p></div><button type="button" class="settings-close-btn" id="settings-close-btn" data-action="back" aria-label="Close Settings">← Back</button></div></header>'
       + '<section class="settings-block" id="set-appearance"' + shown('appearance') + '><h2>Appearance</h2><div class="preview-window" id="settings-preview"><div class="preview-top"><span></span><span></span><span></span><b>' + escape(theme.name) + '</b></div><p>Find what a change left behind.</p><div class="preview-chips"><span class="chip accent">Accent</span><span class="chip ok">Success</span><span class="chip warn">Warning</span><span class="chip bad">Error</span></div><pre class="settings-code">def changed(x):\n    return x</pre></div>'
       + '<div class="setting" data-setting="color mode dark light system"><span>Color mode</span><div class="mode-row">' + modeButtons + '</div><small>Dark and Light use the last theme you chose of that kind. Match the system follows this computer’s appearance. Choosing a theme below returns to that theme.</small></div>'
       + '<div class="setting" data-setting="accent color"><span>Accent</span><div class="accent-row">' + accents + '</div><small>Theme uses the accent from the selected theme. Another accent replaces it on buttons and focus.</small></div>'
@@ -665,8 +665,10 @@
       railSettings.classList.remove('active');
       railSettings.removeAttribute('aria-current');
     }
-    if (window.RTLab && RTLab.current) {
-      RTLab.back();
+    if (window.RTLab && window.RTLab.current && typeof window.RTLab.current.back === 'function') {
+      window.RTLab.current.back();
+    } else if (window.RTLab && typeof window.RTLab.back === 'function') {
+      window.RTLab.back();
     } else if (window.RTPicker) {
       window.RTPicker.start(window.RTLab);
     }
@@ -677,8 +679,10 @@
     if (content && content.querySelector('.settings-shell')) {
       closeSettings();
     } else {
-      if (window.RTLab && RTLab.current) {
-        RTLab.go({page: 'settings', node: null, walk: false});
+      if (window.RTLab && typeof window.RTLab.go === 'function' && window.RTLab.current) {
+        window.RTLab.go({page: 'settings', node: null, walk: false});
+      } else if (window.RTLab && window.RTLab.current && typeof window.RTLab.current.go === 'function') {
+        window.RTLab.current.go({page: 'settings', node: null, walk: false});
       } else {
         showBeforeProject();
       }
@@ -712,16 +716,19 @@
   document.addEventListener('click', function (event) {
     var target = event.target && event.target.closest ? event.target : null;
     if (!target) return;
-    if (target.closest('#rail-minimizer') || target.closest('#sidebar-toggle')) {
+    if (target.closest('#rail-minimizer') || target.closest('#sidebar-toggle') || target.closest('[data-action="toggle-sidebar"]')) {
+      event.preventDefault();
       toggleRailMinimized();
       return;
     }
-    if (target.closest('#rail-settings-btn') || target.closest('#top-settings') || target.closest('[data-action="settings"]')) {
-      toggleSettings();
+    if (target.closest('#settings-close-btn') || (target.closest('#back') && document.getElementById('content') && document.getElementById('content').querySelector('.settings-shell'))) {
+      event.preventDefault();
+      closeSettings();
       return;
     }
-    if (target.closest('#settings-close-btn')) {
-      closeSettings();
+    if (target.closest('#rail-settings-btn') || target.closest('#top-settings') || target.closest('[data-action="settings"]')) {
+      event.preventDefault();
+      toggleSettings();
       return;
     }
     if (target.closest('.brand') || target.closest('[data-action="open-project"]') || target.closest('[data-action="open-file"]') || (target.closest('#back') && !target.closest('#back').disabled && document.getElementById('content') && document.getElementById('content').querySelector('.settings-shell') && (!window.RTLab || !RTLab.current))) {
